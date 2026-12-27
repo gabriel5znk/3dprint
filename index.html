@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ender 3 S1 Plus - Centro de Control y Calibración Técnica</title>
+  <meta name="description" content="Centro técnico de calibración, optimización y resolución de problemas para la impresora 3D Creality Ender 3 S1 Plus y OrcaSlicer.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app-layout">
+    <!-- Barra Lateral de Navegación -->
+    <aside>
+      <div class="brand">
+        <h1>Ender 3 S1 Plus</h1>
+        <span>Centro Técnico de Control</span>
+      </div>
+      <div class="search-container">
+        <div class="search-input-wrapper">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" id="search-input" placeholder="Buscar concepto o tema..." autocomplete="off">
+        </div>
+        <div class="search-results-dropdown" id="search-results"></div>
+      </div>
+      <nav id="main-nav">
+        <a href="#dashboard" class="nav-item active" data-target="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          Operación y Flujo Diario
+        </a>
+        <a href="#cama" class="nav-item" data-target="cama">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+          Nivelación de Cama
+        </a>
+        <a href="#temperaturas" class="nav-item" data-target="temperaturas">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+          Diagnósticos Térmicos
+        </a>
+        <a href="#filamento" class="nav-item" data-target="filamento">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
+          Identificación de Filamentos
+        </a>
+        <a href="#calidad" class="nav-item" data-target="calidad">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          Calidad y Stringing
+        </a>
+        <a href="#optimizacion" class="nav-item" data-target="optimizacion">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          Optimización y Flujo (MVS)
+        </a>
+        <a href="#laminacion" class="nav-item" data-target="laminacion">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          Laminación y Modelos
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        Ender 3 S1 Plus v1.0
+      </div>
+    </aside>
+
+    <!-- Contenido Principal -->
+    <main>
+      <header class="content-header">
+        <h2 id="current-section-title">Dashboard Técnico</h2>
+        <div class="badge badge-accent">Sprite Extruder Pro</div>
+      </header>
+
+      <div class="content-body">
+
+        <!-- 1. OPERACIÓN Y FLUJO DIARIO -->
+        <section id="dashboard" class="section-panel active">
+          <div class="card-grid">
+            
+            <div class="card">
+              <h3>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                Flujo de Trabajo Diario Secuencial
+              </h3>
+              <p>Sigue esta secuencia operativa paso a paso cada vez que utilices tu impresora:</p>
+              <ol style="margin-left: 20px; display: flex; flex-direction: column; gap: 10px; color: var(--text-muted); font-size: 13.5px;">
+                <li>
+                  <strong>Nivelación y Preparación (Inicio):</strong> Antes de la primera impresión del día, verifica el estado de la cama. Sigue estrictamente el <a href="#cama" style="color: var(--accent); text-decoration: underline; font-weight: 500;">Flujo Técnico de Nivelación de Cama</a> para calibrar el Z-Offset y la malla del CR-Touch.
+                </li>
+                <li>
+                  <strong>Precalentamiento Inteligente (Preheat):</strong> Activa manualmente el precalentamiento de la cama y la boquilla usando la tabla de referencia rápida. Mantener la boquilla a 140°C-150°C evita que el filamento gotee (oozing) y dañe la cama durante la espera.
+                </li>
+                <li>
+                  <strong>Impresión y Retiro de Piezas:</strong> Una vez finalizado el modelo, deja enfriar la cama parcialmente (50-60°C para ABS/PETG o 35-40°C para PLA) para que la pieza se contraiga y despegue sola de la lámina PEI. Limpia la base con alcohol isopropílico.
+                </li>
+                <li>
+                  <strong>Ciclo Continuo (Ahorro de Tiempo):</strong> No dejes enfriar la cama a 0°C. Coloca la lámina PEI limpia y activa inmediatamente el Preheat para la siguiente impresión. Ahorrarás la mitad de tiempo de espera térmica.
+                </li>
+              </ol>
+            </div>
+
+            <div class="card">
+              <h3>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                Tabla de Precalentamiento Recomendada
+              </h3>
+              <p>Valores para calentar manualmente antes de mandar el G-code desde el laminador:</p>
+              <div class="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Material</th>
+                      <th>Temp. Cama</th>
+                      <th>Temp. Boquilla (Preheat)</th>
+                      <th>Razón Técnica</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>PLA</strong></td>
+                      <td>55 °C - 60 °C</td>
+                      <td>140 °C</td>
+                      <td>Evita goteo; sube a ~200 °C en segundos al iniciar.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>PETG</strong></td>
+                      <td>75 °C - 80 °C</td>
+                      <td>150 °C</td>
+                      <td>Evita degradación y consistencia pegajosa en la boquilla.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>ABS</strong></td>
+                      <td>95 °C</td>
+                      <td>150 °C</td>
+                      <td>Ahorra el tiempo más largo de espera (calentamiento de la base).</td>
+                    </tr>
+                    <tr>
+                      <td><strong>TPU</strong></td>
+                      <td>50 °C - 60 °C</td>
+                      <td>140 °C</td>
+                      <td>Evita goteos; el filamento es muy higroscópico y sensible al calor.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="alert alert-tip">
+                <div class="alert-title">💡 Consejo de Precalentamiento Manual</div>
+                <div class="alert-content">Durante el precalentamiento manual, mantén el cabezal elevado a 5-10 cm de la cama para evitar que el calor estático afecte el bloque del extrusor.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                Protocolo ante Fin de Filamento (Sensor de Pausa)
+              </h3>
+              <p>Si el sensor detecta que el material se ha acabado, sigue este protocolo estricto:</p>
+              <ol style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); font-size: 13px;">
+                <li><strong>Mantener Cama Caliente:</strong> Asegura que la cama mantenga sus 50°C-60°C para que la pieza no se enfríe y se despegue mientras trabajas.</li>
+                <li><strong>Cortar a 45 Grados:</strong> Corta la punta del nuevo filamento en ángulo para facilitar el guiado a través de los engranajes del extrusor.</li>
+                <li><strong>Purgar y Cargar:</strong> Presiona la palanca del Sprite, retira el sobrante viejo, introduce el nuevo filamento manualmente y empuja hasta que extruya plástico del nuevo color/rollo de forma fluida.</li>
+                <li><strong>Reanudar:</strong> Retira el hilo purgado de la boquilla con unas pinzas y presiona <strong>Resume</strong> en la pantalla.</li>
+              </ol>
+              <div class="alert alert-warning">
+                <div class="alert-title">¿La boquilla imprimió en el aire?</div>
+                <div class="alert-content">Si la máquina continuó sin filamento debido a un fallo del sensor, evalúa: si la pérdida es menor a 1 mm, reanuda (dejará marca estética); si es mayor, aborta e inicia de nuevo.</div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+
+        <!-- 2. NIVELACIÓN DE CAMA -->
+        <section id="cama" class="section-panel">
+          <div class="card-grid">
+            <div class="card">
+              <h3>1. Flujo Técnico de Nivelación</h3>
+              <p>Para conseguir una primera capa perfecta con el sensor CR-Touch y la cama de la Ender 3 S1 Plus, sigue este orden estricto:</p>
+              <ol style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted);">
+                <li><strong>Calibración Manual (Papel):</strong> Con cama y boquilla a temperatura de trabajo. Aplana mecánicamente la estructura.</li>
+                <li><strong>Auto-Leveling (CR-Touch):</strong> Genera la malla digital 3D que corrige las micro-curvaturas de la superficie.</li>
+                <li><strong>Z-Offset:</strong> El ajuste final de precisión de la altura boquilla-cama en el centro de la base.</li>
+              </ol>
+              
+              <h3 style="margin-top: 20px;">2. Dirección de Giro de las Tuercas</h3>
+              <p>Mirando la impresora desde arriba para ajustar las perillas manuales:</p>
+              <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-muted); font-size: 13px;">
+                <li><strong>Sentido Horario (Clockwise):</strong> ACERCA la cama a la boquilla (sube la cama). Usar si el papel pasa muy suelto.</li>
+                <li><strong>Sentido Contrarreloj (Counterclockwise):</strong> ALEJA la cama de la boquilla (baja la cama). Usar si el papel está atrapado o la boquilla raspa la superficie.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <h3>Asistente de Ajuste de Tuercas</h3>
+              <p>Selecciona una esquina y el comportamiento del papel para saber exactamente hacia dónde girar la perilla física:</p>
+              
+              <div class="bed-calibration-tool">
+                <div>
+                  <div class="form-group">
+                    <label for="bed-corner-select">1. Selecciona Esquina</label>
+                    <select id="bed-corner-select">
+                      <option value="tl">Superior Izquierda (Frontal/Trasera)</option>
+                      <option value="tr">Superior Derecha</option>
+                      <option value="bl">Inferior Izquierda</option>
+                      <option value="br">Inferior Derecha</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label>2. Estado del Papel bajo la Boquilla</label>
+                    <div style="display: flex; gap: 8px; margin-top: 4px;">
+                      <button class="btn btn-secondary" id="btn-paper-loose">Muy Suelto</button>
+                      <button class="btn btn-secondary" id="btn-paper-tight">Atrapado / Raspa</button>
+                    </div>
+                  </div>
+
+                  <div style="margin-top: 20px; font-family: var(--font-mono); font-size: 13px;" id="bed-instruction">
+                    Selecciona una opción para calcular la rotación necesaria.
+                  </div>
+                </div>
+
+                <div class="bed-visual">
+                  <div class="bed-nozzle"></div>
+                  <div class="bed-plate" id="bed-plate-visual">
+                    <div class="bed-screw screw-tl" id="screw-tl">SI</div>
+                    <div class="bed-screw screw-tr" id="screw-tr">SD</div>
+                    <div class="bed-screw screw-bl" id="screw-bl">II</div>
+                    <div class="bed-screw screw-br" id="screw-br">ID</div>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 12px; font-family: var(--font-mono);">
+                    VISTA SUPERIOR
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="grid-column: span 2;">
+              <h3>Activación de Malla en OrcaSlicer</h3>
+              <p>El comando <code>G28</code> (Home) desactiva el nivelado automático por defecto en el firmware. Añade el siguiente comando en el G-code de inicio de la impresora para forzar su carga en cada impresión:</p>
+              
+              <div class="code-header">
+                <span>Laminador (Printer Settings -> Machine G-Code -> Change start G-code)</span>
+                <button class="btn btn-secondary btn-sm" id="btn-copy-gcode">Copiar Comando</button>
+              </div>
+              <pre><code id="gcode-block">G28 ; Home
+M420 S1 ; Activar nivelacion automatica guardada</code></pre>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- 3. DIAGNÓSTICOS TÉRMICOS -->
+        <section id="temperaturas" class="section-panel">
+          <div class="card-grid">
+
+            <div class="card" style="grid-column: span 2;">
+              <h3>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                Límites Físicos del Hardware
+              </h3>
+              <p>Límites críticos para garantizar la vida útil de los componentes de la Ender 3 S1 Plus de fábrica (stock):</p>
+              <div class="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Componente</th>
+                      <th>Límite Máximo</th>
+                      <th>Consecuencia / Riesgo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Garganta (PTFE stock)</td>
+                      <td><span class="badge badge-danger">260 °C (250 °C recomendado)</span></td>
+                      <td>Cocción acelerada del teflón interno, atascos graves y emisión de gases nocivos.</td>
+                    </tr>
+                    <tr>
+                      <td>Cama Caliente</td>
+                      <td><span class="badge badge-warning">100 °C</span></td>
+                      <td>Sobreesfuerzo electrónico; limitado electrónicamente en firmware de fábrica.</td>
+                    </tr>
+                    <tr>
+                      <td>Flujo Sprite (Stock)</td>
+                      <td><span class="badge badge-accent">12 mm³/s</span></td>
+                      <td>Falta de fusión de capas, subextrusión y saltos en el motor (clack-clack).</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="alert alert-tip">
+                <div class="alert-title">🛠️ Solución Definitiva para Alta Temperatura</div>
+                <div class="alert-content">Instalar un <strong>Bi-Metal Heatbreak</strong> (garganta All-Metal) para imprimir a +250 °C de forma continua sin dañar el PTFE y actualizar el firmware.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Perfiles y Configuraciones Seguras (Ejemplo: ABS)</h3>
+              <p>Para proteger el extrusor de stock (evitando superar los 250 °C constantes por el PTFE) sin perder adherencia en la cama, los valores óptimos en OrcaSlicer son:</p>
+              <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); font-size: 13.5px;">
+                <li><strong>Boquilla:</strong> <code>245 °C</code> (Punto medio ideal: excelente fusión de capas sin cocinar aceleradamente el PTFE interno).</li>
+                <li><strong>Cama:</strong> <code>95 °C</code> (Suficiente temperatura para evitar warping en ABS sin sobrecargar la fuente de alimentación al 100%).</li>
+                <li><strong>Ventilador de capa:</strong> <code>0% - 10%</code> (De manera estricta; el aire frío agrieta / delamina el ABS de inmediato).</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <h3>El Misterio de la Torre de Temperatura (Caso PLA)</h3>
+              <p>Si realizas una torre de temperatura en OrcaSlicer y el resultado muestra mejor calidad (letras definidas y sin hilos) a la temperatura máxima (230°C) y empeora a medida que baja, puede deberse a:</p>
+              <ol style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); font-size: 13px;">
+                <li><strong>Subextrusión por frío / Límite de velocidad:</strong> A bajas temperaturas y altas velocidades de test, el Sprite no logra derretir el plástico lo suficientemente rápido, haciendo que patine, pierda presión y genere hilos falsos.</li>
+                <li><strong>Termistor descalibrado:</strong> Es probable que el sensor de la impresora tenga un margen de error y lea por encima de la realidad (ej: marca 230°C pero la boquilla está a ~210°C).</li>
+                <li><strong>Propiedades del filamento:</strong> Aditivos en PLA+ o Silk, o absorción de humedad que altera la fluidez térmica.</li>
+              </ol>
+            </div>
+
+            <div class="card" style="grid-column: span 2;">
+              <h3>Plan de Acción y Configuración Térmica</h3>
+              <p>Recomendaciones finales para calibración de temperaturas:</p>
+              <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); font-size: 13.5px;">
+                <li><strong>Temperatura Recomendada:</strong> Prueba con un punto medio de <strong>225 °C</strong> para equilibrar fluidez y estabilidad térmica.</li>
+                <li><strong>Prueba de Resistencia Mecánica:</strong> Intenta romper la torre de temperatura con la mano en la zona de 230°C/225°C. Si es la sección más resistente, esa temperatura es la correcta para fusionar las capas. Si se rompe con facilidad ("como galleta"), el filamento se degradó por calor excesivo y debes bajar temperatura y velocidad.</li>
+                <li><strong>Configuración en el Laminador:</strong> Configura el cambio térmico <strong>únicamente en OrcaSlicer</strong> (perfil del filamento). El G-code ignorará los menús internos de la pantalla. El menú de la pantalla de la Ender 3 se dejará exclusivamente para precalentamiento manual.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- 4. IDENTIFICACIÓN DE FILAMENTOS -->
+        <section id="filamento" class="section-panel">
+          <div class="card" style="margin-bottom: 20px;">
+            <h3>Asistente de Identificación de Filamentos</h3>
+            <p>Responde a las siguientes pruebas de descarte físico y químico para diagnosticar un rollo sin etiqueta:</p>
+
+            <div class="filament-wizard">
+              <div class="wizard-steps">
+                <!-- Pregunta 1 -->
+                <div class="wizard-question" data-step="1">
+                  <label>1. Prueba de Flexión (Doblar el filamento con fuerza)</label>
+                  <div class="wizard-options">
+                    <button class="wizard-btn" data-value="pla-flex">Se rompe con un "clic" limpio y rígido</button>
+                    <button class="wizard-btn" data-value="petg-abs-flex">Se blanquea en la flexión pero no se rompe fácilmente</button>
+                    <button class="wizard-btn" data-value="tpu-flex">Es completamente flexible (consistencia de goma)</button>
+                  </div>
+                </div>
+
+                <!-- Pregunta 2 -->
+                <div class="wizard-question" data-step="2" style="display: none;">
+                  <label>2. Prueba de Flotación (Vaso de agua saturada con sal)</label>
+                  <div class="wizard-options">
+                    <button class="wizard-btn" data-value="float">Flota en la superficie</button>
+                    <button class="wizard-btn" data-value="sink">Se hunde hasta el fondo</button>
+                  </div>
+                </div>
+
+                <!-- Pregunta 3 -->
+                <div class="wizard-question" data-step="3" style="display: none;">
+                  <label>3. Prueba del Quemado (En área ventilada, con mechero)</label>
+                  <div class="wizard-options">
+                    <button class="wizard-btn" data-value="sweet">Olor dulce (azúcar/palomitas), llama azul/amarilla, sin humo</button>
+                    <button class="wizard-btn" data-value="chemical-soot">Olor químico fuerte, llama amarilla, humo negro y hollín</button>
+                    <button class="wizard-btn" data-value="heavy-sweet">Olor dulce-químico pesado, funde lento con hilos largos</button>
+                    <button class="wizard-btn" data-value="hair-wax">Olor a pelo quemado/lana, burbujea y gotea como cera</button>
+                  </div>
+                </div>
+
+                <!-- Pregunta 4 -->
+                <div class="wizard-question" data-step="4" style="display: none;">
+                  <label>4. Prueba del Disolvente (Someter a acetona pura)</label>
+                  <div class="wizard-options">
+                    <button class="wizard-btn" data-value="dissolve">Se ablanda inmediatamente y se disuelve</button>
+                    <button class="wizard-btn" data-value="no-reaction">No reacciona en absoluto</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Contenedor del Resultado en Tiempo Real -->
+              <div class="wizard-result active" id="wizard-result-box">
+                <h4 style="font-weight:600; margin-bottom: 8px;">Diagnóstico: <span id="wizard-detected-name" style="color: var(--accent);">Todos los Materiales</span></h4>
+                <p id="wizard-detected-desc">Selecciona una o más de las pruebas físicas y químicas anteriores para filtrar los posibles materiales del rollo sin etiqueta.</p>
+                <div style="margin-top: 12px;">
+                  <button class="btn btn-secondary btn-sm" id="btn-reset-wizard">Limpiar Filtros</button>
+                </div>
+              </div>
+            </div>
+            </div>
+          </div>
+
+          <div class="card-grid">
+            <div class="card">
+              <h3>Tabla Comparativa Definitiva de Materiales</h3>
+              <div class="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Material</th>
+                      <th>Visual / Mecánico</th>
+                      <th>Fuego / Quemado</th>
+                      <th>Olor</th>
+                      <th>Solubilidad</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>PLA</strong></td>
+                      <td>Rígido, brillante, clic limpio.</td>
+                      <td>Arde despacio, llama azul/amarilla, gotea.</td>
+                      <td>Dulce (palomitas de maíz).</td>
+                      <td>Insoluble en acetona.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>PETG</strong></td>
+                      <td>Translúcido, elástico, blanquea.</td>
+                      <td>Se derrite lento, forma hilos largos.</td>
+                      <td>Dulce pero químico pesado.</td>
+                      <td>Insoluble en acetona.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>ABS</strong></td>
+                      <td>Ligero, mate, blanquea al doblar.</td>
+                      <td>Llama amarilla, humo negro y hollín.</td>
+                      <td>Químico fuerte (plástico quemado).</td>
+                      <td>Se disuelve en acetona.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Nylon</strong></td>
+                      <td>Tenaz, flexible, blanquea.</td>
+                      <td>Llama azul con punta amarilla, burbujea.</td>
+                      <td>Pelo quemado o lana.</td>
+                      <td>Insoluble.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>TPU</strong></td>
+                      <td>Totalmente elástico (goma). No se rompe al doblarse.</td>
+                      <td>Arde despacio, llama azul/amarilla, gotea elásticamente sin humo pesado.</td>
+                      <td>Olor a plástico sutil/neutro.</td>
+                      <td>Insoluble en acetona.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Diagnóstico del Error: "Hilos sueltos, rulos y falta de unión"</h3>
+              <p>Si el filamento extruido sale como un enredo de hilos que no conectan con la cama ni las capas previas:</p>
+              <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); font-size: 13px;">
+                <li><strong>A. Temperatura insuficiente (PETG o ABS):</strong> Parámetros de PLA (200°C boquilla/60°C cama) no funden PETG o ABS. El filamento sale viscoso, se encoge rápido en el aire y forma rulos. <em>Solución: Subir boquilla a 240-250°C y cama a 85-95°C.</em></li>
+                <li><strong>B. Cama descalibrada (Boquilla muy alta):</strong> El plástico cae al vacío y no se aplasta. El cabezal lo arrastra generando espaguetis. <em>Solución: Ajustar el Z-Offset y la calibración.</em></li>
+                <li><strong>C. Suciedad en la cama:</strong> Grasa o polvo evitan la adherencia inicial. <em>Solución: Limpiar con alcohol isopropílico.</em></li>
+                <li><strong>D. Diámetro incorrecto del filamento:</strong> Usar filamento de 2.85 mm en una boquilla/extrusor configurada para 1.75 mm atasca el extrusor. <em>Solución: Usar siempre 1.75 mm estándar.</em></li>
+              </ul>
+              <div class="alert" style="margin-top: 12px;">
+                <div class="alert-title">Prueba de Extrusión Libre</div>
+                <div class="alert-content">Para verificar la fluidez del material, calienta manualmente a 235 °C y ordena extruir libremente en el aire. Si el hilo cae recto y constante sin rizarse, el extrusor no tiene atasco físico.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- 5. CALIDAD Y STRINGING -->
+        <section id="calidad" class="section-panel">
+          <div class="card-grid">
+            <div class="card">
+              <h3>Plan de Acción contra el Hilado (Stringing)</h3>
+              <p>Si experimentas hilos sueltos excesivos en un extrusor directo Sprite, aplica estas configuraciones:</p>
+              <div class="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Parámetro</th>
+                      <th>Valor Recomendado</th>
+                      <th>Efecto Técnico</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Distancia de Retracción</td>
+                      <td><strong>0.8 mm a 1.2 mm</strong></td>
+                      <td>Rango óptimo para extrusión directa. Evita el goteo por gravedad.</td>
+                    </tr>
+                    <tr>
+                      <td>Velocidad de Retracción</td>
+                      <td><strong>35 mm/s a 45 mm/s</strong></td>
+                      <td>Previene que los engranajes del Sprite patinen en el filamento.</td>
+                    </tr>
+                    <tr>
+                      <td>Velocidad de Viaje (Travel)</td>
+                      <td><strong>150 mm/s a 200 mm/s</strong></td>
+                      <td>Desplaza la boquilla tan rápido que no da tiempo de gotear.</td>
+                    </tr>
+                    <tr>
+                      <td>Z-Hop (Salto Z)</td>
+                      <td><span class="badge badge-danger">DESACTIVADO</span></td>
+                      <td>El microlevantamiento suele aliviar la presión de forma incorrecta en PLA/ABS.</td>
+                    </tr>
+                    <tr>
+                      <td>Modo Peinado (Combing)</td>
+                      <td>Activado (Evitar cruzar perímetros)</td>
+                      <td>Obliga a la boquilla a viajar por dentro del relleno del objeto.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Culpables Ocultos: Humedad y Entorno</h3>
+              <p>El ambiente y el almacenamiento del filamento influyen directamente en la aparición de hilos:</p>
+              <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); font-size: 13px;">
+                <li><strong>Contexto Local (La Paz, Bolivia):</strong> La altitud y el clima seco (~20% humedad relativa media) protegen tus bobinas del ambiente. Es muy favorable para almacenar filamentos sin degradación acelerada.</li>
+                <li><strong>Humedad de Fábrica:</strong> Sin embargo, muchas bobinas nuevas vienen húmedas debido al enfriamiento en agua durante su fabricación.</li>
+                <li><strong>Diagnóstico de Humedad:</strong> Si escuchas chasquidos leves o burbujeos ("pops") en la boquilla durante la extrusión, o si notas vapor mínimo, el filamento requiere secado inmediato (PLA/TPU: 50°C por 4-6 horas).</li>
+              </ul>
+            </div>
+
+            <div class="card" style="grid-column: span 2;">
+              <h3>Ajustes Mecánicos y Tensión del Extrusor Sprite</h3>
+              <p>Si los ajustes del laminador no reducen el stringing, realiza las siguientes verificaciones físicas:</p>
+              <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); font-size: 13.5px;">
+                <li><strong>Tensión de Engranajes:</strong> Ajusta el tornillo de tensión lateral del extrusor Sprite Pro. Si está muy suelto, patinará en las retracciones rápidas. Si está muy apretado, aplastará el filamento impidiendo su paso fluido.</li>
+                <li><strong>Verificación de Boquilla:</strong> Una boquilla de latón gastada u ovalada en la punta provoca que la presión de retracción no sea uniforme y aumente el goteo por goteo estático.</li>
+                <li><strong>Hoja de Ruta con Bobina Nueva:</strong> Cada vez que estrenes filamento:
+                  1. Imprime una torre de temperatura.
+                  2. Define el nuevo "punto dulce" térmico (ej: intentar bajar a 210-215°C si el PLA lo tolera).
+                  3. Aplica los parámetros de retracción y travel indicados arriba.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- 6. OPTIMIZACIÓN Y FLUJO (MVS) -->
+        <section id="optimizacion" class="section-panel">
+          <div class="card-grid">
+            <div class="card">
+              <h3>Calculadora de Flujo Volumétrico (MVS)</h3>
+              <p>Calcula el flujo real de extrusión exigido por tus parámetros actuales en OrcaSlicer y compáralo con el límite de la Ender 3 S1 Plus (Sprite Extruder):</p>
+              
+              <div class="mvs-calculator">
+                <div>
+                  <div class="form-group">
+                    <label for="mvs-material">Tipo de Filamento</label>
+                    <select id="mvs-material">
+                      <option value="standard">PLA / ABS / PETG (Límite: 12 mm³/s)</option>
+                      <option value="tpu">TPU Flexible (Límite: 3.5 - 5.0 mm³/s)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="mvs-width">Ancho de Línea (mm)</label>
+                    <input type="number" id="mvs-width" value="0.4" step="0.05" min="0.1" max="2.0">
+                  </div>
+                  <div class="form-group">
+                    <label for="mvs-height">Altura de Capa (mm)</label>
+                    <input type="number" id="mvs-height" value="0.2" step="0.02" min="0.05" max="0.8">
+                  </div>
+                  <div class="form-group">
+                    <label for="mvs-speed">Velocidad de Impresión (mm/s)</label>
+                    <input type="number" id="mvs-speed" value="60" step="5" min="10" max="300">
+                  </div>
+                </div>
+
+                <div class="calculator-results">
+                  <div>
+                    <span style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">FLUJO EXIGIDO</span>
+                    <div class="mvs-value" id="mvs-output">4.80 mm³/s</div>
+                  </div>
+                  <div>
+                    <label style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 4px; display: block;" id="mvs-gauge-label">Estado vs Extrusor Sprite Stock (12 mm³/s)</label>
+                    <div class="mvs-gauge">
+                      <div class="mvs-gauge-fill" id="mvs-gauge-fill" style="width: 40%;"></div>
+                    </div>
+                  </div>
+                  <div style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);" id="mvs-status-text">
+                    Rango Seguro. El extrusor trabajará holgadamente.
+                  </div>
+                </div>
+              </div>
+
+              <div class="alert alert-tip" style="margin-top: 16px;">
+                <div class="alert-title">¿Cómo superar el límite de 12 mm³/s?</div>
+                <div class="alert-content">
+                  1. Imprimir a mayor temperatura (255-260°C) si el material lo tolera.<br>
+                  2. Instalar una boquilla de alto flujo (tipo <strong>CHT</strong>) que eleva el límite a 18-20 mm³/s sin cambiar el bloque.<br>
+                  <strong style="color: var(--accent);">⚠️ Nota para TPU:</strong> El límite seguro para TPU es considerarblemente menor (<strong style="color: var(--accent);">3.5 - 5.0 mm³/s</strong>) para evitar que el filamento flexible se doble y enrede en los engranajes del extrusor Sprite.
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Optimización de Tiempos de Impresión</h3>
+              <p>El impacto directo en la reducción de horas de impresión mediante la calibración combinada:</p>
+              <div class="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tipo de Ajuste</th>
+                      <th>Ahorro Estimado</th>
+                      <th>Aplicabilidad Ideal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>MVS (Flujo Volumétrico)</strong></td>
+                      <td>20% - 50%</td>
+                      <td>Piezas grandes, rellenos densos, boquillas CHT.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Aceleración Máxima</strong></td>
+                      <td>15% - 40%</td>
+                      <td>Modelos complejos, cambios de dirección (ej: Benchies).</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Combo Optimizado</strong></td>
+                      <td><strong style="color: var(--accent);">40% - 70%</strong></td>
+                      <td>Estándar Klipper/CoreXY moderno de alta velocidad.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card" style="grid-column: span 2;">
+              <h3>Filosofía de Calibración: ¿Calibrar o Imprimir?</h3>
+              <p>Para evitar el desperdicio innecesario de material en infinitos test de calibración:</p>
+              <div class="alert" style="margin-bottom: 12px;">
+                <div class="alert-title">💡 La calibración debe ser reactiva, no preventiva</div>
+                <div class="alert-content"><em>"Si funciona, no lo toques."</em> No malgastes filamento buscando la perfección matemática si la pieza cumple su función estética o mecánica.</div>
+              </div>
+              <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); font-size: 13.5px;">
+                <li><strong>El propósito define el esfuerzo:</strong> Las piezas estéticas (figuras) solo requieren temperatura y retracción. Las piezas mecánicas (encajes, engranajes) justifican calibrar el flujo y tolerancias a fondo.</li>
+                <li><strong>Regla del "Suficientemente Bueno" (Good Enough):</strong> Si la pieza cumple su función mecánica y tolerancias mínimas, la calibración ya está terminada.</li>
+                <li><strong>Protocolo de Decisión Rápida:</strong>
+                  1. Imprime una versión pequeña o sección de prueba de tu modelo.
+                  2. Si tiene hilos excesivos ➡️ Calibración estética (Retracciones / Temperatura).
+                  3. Si no encaja o mide mal ➡️ Calibración de precisión (Flujo / Multiplicador).
+                  4. Si las esquinas se abultan a alta velocidad ➡️ Calibración dinámica (Pressure Advance).
+                  5. Si sale bien ➡️ Imprime directamente y disfruta.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- 7. LAMINACIÓN Y MODELOS -->
+        <section id="laminacion" class="section-panel">
+          <div class="card-grid">
+            <div class="card">
+              <h3>Orientación de las Piezas</h3>
+              <p>Elegir la orientación correcta antes de laminar influye en el éxito de la impresión, la resistencia mecánica y los tiempos:</p>
+              
+              <h4 style="font-weight: 600; margin-top: 8px;">Regla General: Imprimir Horizontal / Echada</h4>
+              <p>Casi siempre es superior a la impresión vertical (parada) por las siguientes razones:</p>
+              <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-muted); font-size: 13px;">
+                <li><strong>Estabilidad:</strong> Mayor base de contacto con la cama PEI para que no se despegue.</li>
+                <li><strong>Resistencia Mecánica:</strong> Las capas quedan paralelas al plano de tracción, haciendo el objeto mucho más resistente.</li>
+                <li><strong>Ahorro:</strong> Reduce altura Z, lo que disminuye tiempos de viaje y minimiza la necesidad de soportes.</li>
+              </ul>
+
+              <div class="alert alert-tip" style="margin-top: 16px;">
+                <div class="alert-title">Herramienta "Lay on Face" / Colocar en Cama</div>
+                <div class="alert-content">Si el modelo STL viene en una posición incorrecta, en <strong>OrcaSlicer</strong> selecciónalo y presiona la tecla <span class="badge badge-accent">F</span>. Te permitirá hacer clic en cualquier cara plana para apoyarla perfectamente sobre el plato.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Soportes en Piezas Huecas y Regiones Flotantes</h3>
+              <p>Al acostar piezas complejas (como figuras o capuchones), algunas secciones quedan suspendidas en el aire ("regiones flotantes").</p>
+              
+              <h4 style="font-weight:600; margin-top: 12px;">El Dilema de los Huecos Funcionales</h4>
+              <p>Los soportes automáticos suelen rellenar agujeros internos funcionales (donde entra el lápiz en un capuchón o roscas), haciendo imposible removerlos después sin romper la pieza.</p>
+
+              <h4 style="font-weight:600; margin-top: 12px;">Soluciones en OrcaSlicer:</h4>
+              <ol style="margin-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-muted); font-size: 13px;">
+                <li><strong>Soportes Solo desde la Cama (Only on Build Plate):</strong> Evita la generación de soportes internos. Solo se crearán torres desde la base para sostener los voladizos externos.</li>
+                <li><strong>Bloqueador de Soportes (Support Blocker):</strong> Utiliza la herramienta de pintura (pincel) en modo bloqueador (color rojo) en OrcaSlicer para pintar el interior de los huecos y prohibir la extrusión de soportes allí.</li>
+              </ol>
+            </div>
+
+            <div class="card" style="grid-column: span 2;">
+              <h3>Dimensiones, Escala e Impresión en Lote</h3>
+              <p>Consejos de manejo en OrcaSlicer y Creality Print:</p>
+              <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); font-size: 13.5px;">
+                <li><strong>Conversión de Medidas:</strong> Los laminadores miden siempre en milímetros (mm). Para calcular en centímetros, divide por 10 (ej: $150\text{ mm} = 15\text{ cm}$). El G-Code no sirve para medir el objeto. Puedes verificar las medidas seleccionando el modelo y abriendo la herramienta de <strong>Escala</strong> o en el cuadro de información inferior derecho.</li>
+                <li><strong>Impresión en Lote (Multi-part):</strong> Si vas a imprimir múltiples figuras pequeñas a la vez para ahorrar tiempo de preparación:
+                  1. Clic derecho en la pieza y selecciona "Multiplicar/Clonar" o arrastra varios STL.
+                  2. Usa la función **"Organizar todo" (Arrange All)** para que el programa las distribuya manteniendo una distancia segura (mínimo 1 cm) y no se fusionen por calor residual.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
