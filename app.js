@@ -1,705 +1,913 @@
 document.addEventListener('DOMContentLoaded', () => {
-  initMobileSidebar();
   initRouter();
+  initChecklists();
+  initLevelingWizard();
   initCopyGCode();
-  initBedScrewsAssistant();
-  initFilamentWizard();
   initMvsCalculator();
+  initFilamentWizard();
   initSearch();
 });
 
-/**
- * 0. MENÚ MÓVIL (DRAWER)
- */
-function initMobileSidebar() {
-  const sidebar = document.getElementById('sidebar');
-  const backdrop = document.getElementById('sidebar-backdrop');
-  const openBtn = document.getElementById('btn-open-sidebar');
-  const closeBtn = document.getElementById('btn-close-sidebar');
+const SECTION_TITLES = {
+  hoy: 'Imprimir hoy',
+  nivelar: 'Nivelar cama',
+  fallos: 'Fallos y 1ra capa',
+  perfiles: 'OrcaSlicer',
+  herramientas: 'Herramientas'
+};
 
-  if (!sidebar || !backdrop) return;
+const LEGACY_HASH_MAP = {
+  dashboard: 'hoy',
+  cama: 'nivelar',
+  temperaturas: 'fallos',
+  calidad: 'fallos',
+  laminacion: 'perfiles',
+  filamento: 'herramientas',
+  optimizacion: 'herramientas'
+};
 
-  function openSidebar() {
-    sidebar.classList.add('open');
-    backdrop.classList.add('active');
-    backdrop.setAttribute('aria-hidden', 'false');
-  }
-
-  function closeSidebar() {
-    sidebar.classList.remove('open');
-    backdrop.classList.remove('active');
-    backdrop.setAttribute('aria-hidden', 'true');
-  }
-
-  if (openBtn) openBtn.addEventListener('click', openSidebar);
-  if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
-  backdrop.addEventListener('click', closeSidebar);
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sidebar.classList.contains('open')) {
-      closeSidebar();
-    }
-  });
-
-  window.closeMobileSidebar = closeSidebar;
-}
-
-/**
- * 1. SPA ROUTER
- */
+/* =========================================================
+   1. ROUTER (SIDEBAR + BOTTOM NAV)
+   ========================================================= */
 function initRouter() {
-  const navItems = document.querySelectorAll('.nav-item');
-  const sections = document.querySelectorAll('.section-panel');
-  const headerTitle = document.getElementById('current-section-title');
-  const mainEl = document.querySelector('main');
+  const allLinks = document.querySelectorAll('.nav-link, .bnav-link');
+  const sections = document.querySelectorAll('.section');
+  const pageTitle = document.getElementById('page-title');
+  const mainColumn = document.getElementById('main-column');
 
-  function navigateTo(targetId) {
-    const activeItem = document.querySelector(`.nav-item[data-target="${targetId}"]`);
-    const activeSection = document.getElementById(targetId);
-
-    if (!activeItem || !activeSection) return;
-
-    navItems.forEach(item => {
-      item.classList.remove('active');
-      item.removeAttribute('aria-current');
-    });
-    sections.forEach(sec => sec.classList.remove('active'));
-
-    activeItem.classList.add('active');
-    activeItem.setAttribute('aria-current', 'page');
-    activeSection.classList.add('active');
-
-    if (headerTitle) {
-      headerTitle.textContent = activeItem.textContent.trim();
-    }
-
-    if (mainEl) {
-      mainEl.scrollTop = 0;
-    }
-
-    if (typeof window.closeMobileSidebar === 'function') {
-      window.closeMobileSidebar();
-    }
+  if ('scrollRestoration' in history) {
+    history.scrollRestoration = 'manual';
   }
 
-  navItems.forEach(item => {
-    item.addEventListener('click', (e) => {
+  function resetScroll() {
+    if (mainColumn) mainColumn.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
+
+  function showSection(rawId) {
+    const targetId = LEGACY_HASH_MAP[rawId] || (SECTION_TITLES[rawId] ? rawId : 'hoy');
+    const targetSection = document.getElementById(targetId);
+    if (!targetSection) return;
+
+    sections.forEach(sec => sec.classList.toggle('active', sec.id === targetId));
+
+    allLinks.forEach(link => {
+      const isActive = link.dataset.target === targetId;
+      link.classList.toggle('active', isActive);
+      if (isActive) {
+        link.setAttribute('aria-current', 'page');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+
+    if (pageTitle) {
+      pageTitle.textContent = SECTION_TITLES[targetId];
+    }
+
+    resetScroll();
+    requestAnimationFrame(resetScroll);
+  }
+
+  allLinks.forEach(link => {
+    link.addEventListener('click', (e) => {
       e.preventDefault();
-      const targetId = item.getAttribute('data-target');
+      const targetId = link.dataset.target;
       if (window.location.hash !== `#${targetId}`) {
         window.location.hash = targetId;
       } else {
-        navigateTo(targetId);
+        showSection(targetId);
       }
     });
   });
 
-  function handleHash() {
-    const hash = window.location.hash.substring(1);
-    navigateTo(hash || 'dashboard');
+  function syncFromHash() {
+    const hash = window.location.hash.replace(/^#/, '');
+    showSection(hash || 'hoy');
   }
 
-  window.addEventListener('hashchange', handleHash);
-  handleHash();
+  window.addEventListener('hashchange', syncFromHash);
+  syncFromHash();
+
+  window.navigateToSection = (sectionId) => {
+    if (window.location.hash !== `#${sectionId}`) {
+      window.location.hash = sectionId;
+    } else {
+      showSection(sectionId);
+    }
+  };
 }
 
-/**
- * 2. COPIADOR DE G-CODE
- */
+/* =========================================================
+   2. CHECKLISTS PERSISTENTES (LOCALSTORAGE)
+   ========================================================= */
+function initChecklists() {
+  const storageKey = 'e3s1p_checklists_v2';
+  let state = {};
+
+  try {
+    state = JSON.parse(localStorage.getItem(storageKey) || '{}') || {};
+  } catch {
+    state = {};
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      // Ignorar si storage está bloqueado
+    }
+  }
+
+  function updateStatus(groupEl) {
+    const groupName = groupEl.dataset.checklist;
+    const boxes = groupEl.querySelectorAll('input[type="checkbox"]');
+    const doneCount = Array.from(boxes).filter(b => b.checked).length;
+    const statusEl = document.querySelector(`[data-status-for="${groupName}"]`);
+    if (!statusEl) return;
+
+    if (doneCount === boxes.length && boxes.length > 0) {
+      statusEl.textContent = `Listo: ${doneCount} de ${boxes.length} pasos completados`;
+      statusEl.classList.add('done');
+    } else {
+      statusEl.textContent = `${doneCount} de ${boxes.length} pasos completados`;
+      statusEl.classList.remove('done');
+    }
+  }
+
+  document.querySelectorAll('.checklist').forEach(groupEl => {
+    const boxes = groupEl.querySelectorAll('input[type="checkbox"]');
+    boxes.forEach(box => {
+      const id = box.dataset.checkId;
+      if (state[id]) box.checked = true;
+
+      box.addEventListener('change', () => {
+        state[id] = box.checked;
+        saveState();
+        updateStatus(groupEl);
+      });
+    });
+    updateStatus(groupEl);
+  });
+
+  document.querySelectorAll('[data-reset-checklist]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const groupName = btn.dataset.resetChecklist;
+      const groupEl = document.querySelector(`.checklist[data-checklist="${groupName}"]`);
+      if (!groupEl) return;
+
+      groupEl.querySelectorAll('input[type="checkbox"]').forEach(box => {
+        box.checked = false;
+        delete state[box.dataset.checkId];
+      });
+      saveState();
+      updateStatus(groupEl);
+    });
+  });
+}
+
+/* =========================================================
+   3. ASISTENTE DE NIVELACIÓN PASO A PASO (1–7)
+   ========================================================= */
+function initLevelingWizard() {
+  const panels = document.querySelectorAll('.step-panel[data-lvl-step]');
+  const pills = document.querySelectorAll('.step-pill[data-goto-step]');
+  const counterEl = document.getElementById('lvl-step-counter');
+  const barEl = document.getElementById('lvl-step-bar');
+  const prevBtn = document.getElementById('btn-lvl-prev');
+  const nextBtn = document.getElementById('btn-lvl-next');
+  const restartBtn = document.getElementById('btn-lvl-restart');
+  const absShortcut = document.getElementById('lvl-abs-shortcut');
+  if (!panels.length || !counterEl || !barEl || !prevBtn || !nextBtn) return;
+
+  const totalSteps = panels.length;
+  const storageKey = 'e3s1p_lvl_step_v2';
+  let currentStep = 1;
+
+  try {
+    const saved = parseInt(localStorage.getItem(storageKey) || '1', 10);
+    if (saved >= 1 && saved <= totalSteps) currentStep = saved;
+  } catch {
+    currentStep = 1;
+  }
+
+  function persistStep() {
+    try {
+      localStorage.setItem(storageKey, String(currentStep));
+    } catch {
+      // Ignorar si storage está bloqueado
+    }
+  }
+
+  function goToStep(step, opts = {}) {
+    currentStep = Math.max(1, Math.min(totalSteps, step));
+    persistStep();
+
+    panels.forEach(p => {
+      p.classList.toggle('active', parseInt(p.dataset.lvlStep, 10) === currentStep);
+    });
+
+    pills.forEach(pill => {
+      const n = parseInt(pill.dataset.gotoStep, 10);
+      pill.classList.toggle('active', n === currentStep);
+      pill.classList.toggle('done', n < currentStep);
+      pill.setAttribute('aria-selected', n === currentStep ? 'true' : 'false');
+    });
+
+    counterEl.textContent = `Paso ${currentStep} de ${totalSteps}`;
+    barEl.style.width = `${(currentStep / totalSteps) * 100}%`;
+
+    prevBtn.disabled = currentStep === 1;
+    if (currentStep === totalSteps) {
+      nextBtn.textContent = 'Listo (volver al paso 1)';
+    } else if (currentStep === 1) {
+      nextBtn.textContent = 'Empezar paso 2 \u2192';
+    } else {
+      nextBtn.textContent = `Siguiente (paso ${currentStep + 1}) \u2192`;
+    }
+
+    if (absShortcut && opts.absHint !== undefined) {
+      absShortcut.hidden = !opts.absHint;
+    }
+
+    if (opts.scrollTop !== false) {
+      const mainColumn = document.getElementById('main-column');
+      if (mainColumn) mainColumn.scrollTop = 0;
+      window.scrollTo(0, 0);
+    }
+  }
+
+  pills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      goToStep(parseInt(pill.dataset.gotoStep, 10));
+    });
+  });
+
+  document.querySelectorAll('[data-jump-step]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = parseInt(btn.dataset.jumpStep, 10);
+      const isAbs = btn.dataset.presetAbs === '1';
+      goToStep(target, { absHint: isAbs });
+    });
+  });
+
+  prevBtn.addEventListener('click', () => goToStep(currentStep - 1));
+  nextBtn.addEventListener('click', () => {
+    if (currentStep === totalSteps) {
+      goToStep(1, { absHint: false });
+    } else {
+      goToStep(currentStep + 1);
+    }
+  });
+
+  if (restartBtn) {
+    restartBtn.addEventListener('click', () => goToStep(1, { absHint: false }));
+  }
+
+  // Exponer para saltos desde el buscador
+  window.goToLevelStep = (step, faqId) => {
+    goToStep(step, { scrollTop: !faqId });
+    if (faqId) {
+      const drawer = document.getElementById('lvl-faq-drawer');
+      const item = document.getElementById(faqId);
+      if (drawer) drawer.open = true;
+      if (item) {
+        item.open = true;
+        setTimeout(() => item.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+      }
+    }
+  };
+
+  // --- Paso 4: interactivo del Centro (Punto 1) ---
+  const centerBtns = document.querySelectorAll('.center-feel-btn');
+  const centerOut = document.getElementById('center-output');
+  const centerAction = document.getElementById('center-action');
+  const centerDetail = document.getElementById('center-detail');
+  let centerFeel = null;
+
+  centerBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      centerFeel = centerFeel === btn.dataset.feel ? null : btn.dataset.feel;
+      centerBtns.forEach(b => b.classList.toggle('active', b.dataset.feel === centerFeel));
+      centerOut.classList.remove('tone-accent', 'tone-warn');
+
+      if (!centerFeel) {
+        centerAction.textContent = 'Elige cómo pasa la hoja en el centro';
+        centerDetail.textContent = 'Al jalarla debe sentirse una resistencia ligera y pareja, sin trabarse ni pasar flotando.';
+      } else if (centerFeel === 'loose') {
+        centerOut.classList.add('tone-accent');
+        centerAction.textContent = 'Baja la boquilla: pulsa [-] en Z-Offset';
+        centerDetail.textContent = 'El número negativo bajará (ej. -2.30 \u2192 -2.35 mm), acercando la boquilla a la cama hasta que la hoja roce suavemente al jalarla.';
+      } else if (centerFeel === 'tight') {
+        centerOut.classList.add('tone-warn');
+        centerAction.textContent = 'Sube la boquilla: pulsa [+] en Z-Offset';
+        centerDetail.textContent = 'El número negativo subirá hacia cero (ej. -2.35 \u2192 -2.30 mm), alejando la boquilla para soltar el papel hasta sentir roce suave.';
+      } else {
+        centerOut.classList.add('tone-accent');
+        centerAction.textContent = 'Centro listo: avanza al Paso 5 (esquinas 2–5)';
+        centerDetail.textContent = 'La altura base quedó lista. No volver a mover Z-Offset mientras se ajustan las cuatro esquinas.';
+      }
+    });
+  });
+
+  // --- Paso 5: interactivo de las Esquinas (Puntos 2–5) ---
+  const cornerBtns = document.querySelectorAll('[data-corner-pt]');
+  const cornerFeelBtns = document.querySelectorAll('.corner-feel-btn');
+  const bedDiagram = document.querySelector('.bed-diagram');
+  const ptBadge = document.getElementById('pt-badge');
+  const cornerOut = document.getElementById('corner-output');
+  const cornerAction = document.getElementById('corner-action');
+  const cornerDetail = document.getElementById('corner-detail');
+
+  const cornerNames = {
+    '2': 'Punto 2 · Frente izq',
+    '3': 'Punto 3 · Frente der',
+    '4': 'Punto 4 · Atrás der',
+    '5': 'Punto 5 · Atrás izq'
+  };
+
+  let activeCorner = '2';
+  let cornerFeel = null;
+
+  function renderCorner() {
+    cornerBtns.forEach(b => b.classList.toggle('active', b.dataset.cornerPt === activeCorner));
+    cornerFeelBtns.forEach(b => b.classList.toggle('active', b.dataset.feel === cornerFeel));
+    if (ptBadge) ptBadge.textContent = cornerNames[activeCorner];
+
+    if (cornerOut) cornerOut.classList.remove('tone-accent', 'tone-warn');
+    if (bedDiagram) bedDiagram.classList.remove('state-up', 'state-down');
+
+    if (!cornerFeel) {
+      cornerAction.textContent = 'Elige cómo pasa la hoja arriba';
+      cornerDetail.textContent = `En ${cornerNames[activeCorner].toLowerCase()}, haz giros cortos (1/8 de vuelta) en la tuerca física debajo.`;
+    } else if (cornerFeel === 'loose') {
+      cornerOut.classList.add('tone-accent');
+      if (bedDiagram) bedDiagram.classList.add('state-up');
+      cornerAction.textContent = 'Gira la tuerca en SENTIDO HORARIO (vista desde arriba)';
+      cornerDetail.textContent = 'Esto SUBE la cama hacia la boquilla en esta esquina. Prueba el papel de nuevo hasta lograr roce suave.';
+    } else if (cornerFeel === 'tight') {
+      cornerOut.classList.add('tone-warn');
+      if (bedDiagram) bedDiagram.classList.add('state-down');
+      cornerAction.textContent = 'Gira la tuerca en SENTIDO ANTIHORARIO (vista desde arriba)';
+      cornerDetail.textContent = 'Esto BAJA la cama alejándola de la boquilla. Prueba de nuevo hasta sentir roce suave.';
+    } else {
+      cornerOut.classList.add('tone-accent');
+      if (bedDiagram) bedDiagram.classList.add('state-up');
+      const nextPt = activeCorner === '5' ? '2' : String(parseInt(activeCorner, 10) + 1);
+      cornerAction.textContent = activeCorner === '5'
+        ? 'Completaste una vuelta (repite 1 vez más para confirmar)'
+        : `Esquina lista: pasa al punto ${nextPt}`;
+      cornerDetail.textContent = activeCorner === '5'
+        ? 'Si en la segunda vuelta las 4 ya rozan igual, avanza al Paso 6 (AUTO. LVL).'
+        : `Seleccionar ${nextPt} en la pantalla de la impresora y en este asistente.`;
+    }
+  }
+
+  cornerBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeCorner = btn.dataset.cornerPt;
+      renderCorner();
+    });
+  });
+
+  cornerFeelBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      cornerFeel = cornerFeel === btn.dataset.feel ? null : btn.dataset.feel;
+      renderCorner();
+    });
+  });
+
+  renderCorner();
+  goToStep(currentStep, { scrollTop: false });
+}
+
+/* =========================================================
+   4. COPIAR START G-CODE (CON FALLBACK)
+   ========================================================= */
 function initCopyGCode() {
   const btn = document.getElementById('btn-copy-gcode');
   const codeBlock = document.getElementById('gcode-block');
-
   if (!btn || !codeBlock) return;
 
+  function markCopied() {
+    const original = btn.textContent;
+    btn.textContent = 'Copiado';
+    btn.classList.add('btn-copied');
+    setTimeout(() => {
+      btn.textContent = original;
+      btn.classList.remove('btn-copied');
+    }, 1800);
+  }
+
   btn.addEventListener('click', () => {
-    navigator.clipboard.writeText(codeBlock.textContent).then(() => {
-      const originalText = btn.textContent;
-      btn.textContent = 'Copiado';
-      btn.classList.add('btn-accent');
-
-      setTimeout(() => {
-        btn.textContent = originalText;
-        btn.classList.remove('btn-accent');
-      }, 1800);
-    }).catch(err => {
-      console.error('Error al copiar al portapapeles:', err);
-    });
-  });
-}
-
-/**
- * 3. ASISTENTE DE AJUSTE DE TUERCAS DE CAMA
- */
-function initBedScrewsAssistant() {
-  const selectCorner = document.getElementById('bed-corner-select');
-  const btnLoose = document.getElementById('btn-paper-loose');
-  const btnTight = document.getElementById('btn-paper-tight');
-  const instructionBox = document.getElementById('bed-instruction');
-  const bedPlate = document.getElementById('bed-plate-visual');
-  const screwButtons = document.querySelectorAll('.bed-screw');
-
-  if (!selectCorner || !btnLoose || !btnTight || !instructionBox) return;
-
-  let activeCorner = 'tl';
-  let lastPaperState = null;
-
-  const cornerNames = {
-    tl: 'Superior Izquierda (SI)',
-    tr: 'Superior Derecha (SD)',
-    bl: 'Inferior Izquierda (II)',
-    br: 'Inferior Derecha (ID)'
-  };
-
-  function updateActiveScrew() {
-    screwButtons.forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.corner === activeCorner);
-    });
-    selectCorner.value = activeCorner;
-  }
-
-  function renderInstruction() {
-    if (bedPlate) bedPlate.classList.remove('clockwise', 'counter');
-    instructionBox.classList.remove('clockwise', 'counter');
-    btnLoose.classList.toggle('active', lastPaperState === 'loose');
-    btnTight.classList.toggle('active', lastPaperState === 'tight');
-
-    if (!lastPaperState) {
-      instructionBox.textContent = `Esquina ${cornerNames[activeCorner]} seleccionada. Indica cómo pasa el papel bajo la boquilla.`;
-      return;
-    }
-
-    if (lastPaperState === 'loose') {
-      instructionBox.textContent = `Esquina ${cornerNames[activeCorner]}: gira la perilla en SENTIDO HORARIO (Clockwise) para SUBIR la cama y acercarla a la boquilla.`;
-      instructionBox.classList.add('clockwise');
-      if (bedPlate) bedPlate.classList.add('clockwise');
+    const text = codeBlock.textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(markCopied).catch(() => fallbackCopy(text));
     } else {
-      instructionBox.textContent = `Esquina ${cornerNames[activeCorner]}: gira la perilla en SENTIDO ANTIHORARIO (Counterclockwise) para BAJAR la cama y alejarla de la boquilla.`;
-      instructionBox.classList.add('counter');
-      if (bedPlate) bedPlate.classList.add('counter');
+      fallbackCopy(text);
+    }
+  });
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      markCopied();
+    } finally {
+      ta.remove();
     }
   }
-
-  selectCorner.addEventListener('change', (e) => {
-    activeCorner = e.target.value;
-    updateActiveScrew();
-    renderInstruction();
-  });
-
-  screwButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeCorner = btn.dataset.corner;
-      updateActiveScrew();
-      renderInstruction();
-    });
-  });
-
-  btnLoose.addEventListener('click', () => {
-    lastPaperState = 'loose';
-    renderInstruction();
-  });
-
-  btnTight.addEventListener('click', () => {
-    lastPaperState = 'tight';
-    renderInstruction();
-  });
-
-  updateActiveScrew();
 }
 
-/**
- * 4. ASISTENTE DE IDENTIFICACIÓN DE FILAMENTOS
- */
-function initFilamentWizard() {
-  const detectedName = document.getElementById('wizard-detected-name');
-  const detectedDesc = document.getElementById('wizard-detected-desc');
-  const detectedTemps = document.getElementById('wizard-detected-temps');
-  const progressTag = document.getElementById('wizard-progress');
-  const btnReset = document.getElementById('btn-reset-wizard');
-
-  if (!detectedName || !detectedDesc || !btnReset) return;
-
-  let selections = {
-    flex: null,
-    float: null,
-    burn: null,
-    solvent: null
-  };
-
-  const questions = {
-    2: document.querySelector('.wizard-question[data-step="2"]'),
-    3: document.querySelector('.wizard-question[data-step="3"]'),
-    4: document.querySelector('.wizard-question[data-step="4"]')
-  };
-
-  const materials = [
-    {
-      name: 'PLA',
-      properties: { flex: 'pla-flex', float: 'sink', burn: 'sweet', solvent: 'no-reaction' },
-      temps: 'Boquilla: 200 - 220 °C | Cama: 55 - 60 °C',
-      desc: 'Filamento rígido estándar. Se rompe con un clic limpio al doblarse, se hunde en agua salada y arde con olor dulce a palomitas.'
-    },
-    {
-      name: 'TPU',
-      properties: { flex: 'tpu-flex', float: 'sink', burn: 'sweet', solvent: 'no-reaction' },
-      temps: 'Boquilla: 215 - 230 °C | Cama: 50 - 60 °C | MVS <= 4.0 mm³/s',
-      desc: 'Filamento elástico de consistencia gomosa. Totalmente flexible, se hunde en agua salada y no reacciona con acetona.'
-    },
-    {
-      name: 'PETG',
-      properties: { flex: 'petg-abs-flex', float: 'sink', burn: 'heavy-sweet', solvent: 'no-reaction' },
-      temps: 'Boquilla: 230 - 245 °C | Cama: 75 - 80 °C',
-      desc: 'Filamento brillante y resistente. Blanquea al doblar sin romperse, se hunde en agua salada, funde lento formando hilos largos y resiste la acetona.'
-    },
-    {
-      name: 'ABS',
-      properties: { flex: 'petg-abs-flex', float: 'float', burn: 'chemical-soot', solvent: 'dissolve' },
-      temps: 'Boquilla: 245 °C (stock) | Cama: 95 °C | Ventilador: 0 - 10%',
-      desc: 'Filamento ligero y mate. Blanquea al doblar, flota en agua salada saturada, produce humo negro con olor químico fuerte y se disuelve en acetona.'
-    },
-    {
-      name: 'Nylon (PA)',
-      properties: { flex: 'petg-abs-flex', float: 'sink', burn: 'hair-wax', solvent: 'no-reaction' },
-      temps: 'Boquilla: 250 - 265 °C (requiere All-Metal) | Cama: 80 - 90 °C',
-      desc: 'Filamento muy tenaz. Blanquea al doblar, se hunde en agua salada, arde con olor a pelo quemado y gotea como cera.'
-    }
-  ];
-
-  const keyMap = { 1: 'flex', 2: 'float', 3: 'burn', 4: 'solvent' };
-  const wizardButtons = document.querySelectorAll('.wizard-btn');
-
-  function clearSubsequentSteps(currentStep) {
-    for (let i = currentStep + 1; i <= 4; i++) {
-      selections[keyMap[i]] = null;
-      if (questions[i]) {
-        questions[i].querySelectorAll('.wizard-btn').forEach(b => b.classList.remove('selected'));
-        questions[i].style.display = 'none';
-      }
-    }
-  }
-
-  function updateWizard() {
-    let visibleStep = 1;
-
-    if (selections.flex === 'pla-flex' || selections.flex === 'tpu-flex') {
-      questions[2].style.display = 'none';
-      questions[3].style.display = 'none';
-      questions[4].style.display = 'none';
-    } else if (selections.flex === 'petg-abs-flex') {
-      questions[2].style.display = 'block';
-      visibleStep = 2;
-
-      if (selections.float !== null) {
-        questions[3].style.display = 'block';
-        visibleStep = 3;
-
-        if (selections.burn !== null && selections.float === 'float' && selections.burn === 'chemical-soot') {
-          questions[4].style.display = 'block';
-          visibleStep = 4;
-        } else {
-          questions[4].style.display = 'none';
-        }
-      }
-    }
-
-    if (progressTag) {
-      progressTag.textContent = `Paso ${visibleStep} de 4`;
-    }
-
-    const candidates = materials.filter(mat => {
-      for (const [key, val] of Object.entries(selections)) {
-        if (val !== null && mat.properties[key] !== val) return false;
-      }
-      return true;
-    });
-
-    const activeFilters = Object.values(selections).filter(v => v !== null).length;
-
-    if (activeFilters === 0) {
-      detectedName.textContent = 'Pendiente de selección';
-      detectedName.style.color = 'var(--text-muted)';
-      detectedDesc.textContent = 'Selecciona el resultado de la prueba de flexión para comenzar el descarte.';
-      if (detectedTemps) detectedTemps.textContent = '';
-      return;
-    }
-
-    if (candidates.length === 1) {
-      detectedName.textContent = candidates[0].name;
-      detectedName.style.color = 'var(--accent)';
-      detectedDesc.textContent = candidates[0].desc;
-      if (detectedTemps) detectedTemps.textContent = candidates[0].temps;
-      if (progressTag) progressTag.textContent = 'Identificado';
-    } else if (candidates.length > 1) {
-      detectedName.textContent = `Posibles: ${candidates.map(c => c.name).join(', ')}`;
-      detectedName.style.color = 'var(--accent)';
-      detectedDesc.textContent = `Quedan ${candidates.length} materiales compatibles. Realiza la siguiente prueba desbloqueada para confirmar.`;
-      if (detectedTemps) detectedTemps.textContent = '';
-    } else if (selections.flex === 'petg-abs-flex' && selections.float === 'float' && selections.burn !== null) {
-      detectedName.textContent = 'ABS (Modificado / Copolímero)';
-      detectedName.style.color = 'var(--warning)';
-      detectedDesc.textContent = 'Flota como el ABS, pero su prueba de llama o disolvente no coincide exactamente. Podría tratarse de un copolímero modificado.';
-      if (detectedTemps) detectedTemps.textContent = '';
-    } else {
-      detectedName.textContent = 'Sin coincidencia estándar';
-      detectedName.style.color = 'var(--danger)';
-      detectedDesc.textContent = 'La combinación de respuestas no coincide con un filamento estándar; podría ser un compuesto especial.';
-      if (detectedTemps) detectedTemps.textContent = '';
-    }
-  }
-
-  wizardButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const parentQuestion = btn.closest('.wizard-question');
-      const step = parseInt(parentQuestion.getAttribute('data-step'), 10);
-      const value = btn.getAttribute('data-value');
-      const key = keyMap[step];
-
-      if (btn.classList.contains('selected')) {
-        btn.classList.remove('selected');
-        selections[key] = null;
-        clearSubsequentSteps(step);
-      } else {
-        parentQuestion.querySelectorAll('.wizard-btn').forEach(b => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        selections[key] = value;
-        clearSubsequentSteps(step);
-      }
-
-      updateWizard();
-    });
-  });
-
-  btnReset.addEventListener('click', () => {
-    selections = { flex: null, float: null, burn: null, solvent: null };
-    wizardButtons.forEach(b => b.classList.remove('selected'));
-    for (let i = 2; i <= 4; i++) {
-      if (questions[i]) questions[i].style.display = 'none';
-    }
-    updateWizard();
-  });
-}
-
-/**
- * 5. CALCULADORA DE FLUJO VOLUMÉTRICO (MVS)
- */
+/* =========================================================
+   5. CALCULADORA MVS (PERFILES REALES)
+   ========================================================= */
 function initMvsCalculator() {
-  const materialSelect = document.getElementById('mvs-material');
-  const widthInput = document.getElementById('mvs-width');
-  const heightInput = document.getElementById('mvs-height');
-  const speedInput = document.getElementById('mvs-speed');
+  const matSelect = document.getElementById('mvs-material');
+  const wInput = document.getElementById('mvs-width');
+  const hInput = document.getElementById('mvs-height');
+  const sInput = document.getElementById('mvs-speed');
   const output = document.getElementById('mvs-output');
-  const gaugeFill = document.getElementById('mvs-gauge-fill');
-  const statusText = document.getElementById('mvs-status-text');
-  const gaugeLabel = document.getElementById('mvs-gauge-label');
-  const maxSpeedEl = document.getElementById('mvs-max-speed');
-  const presetBtns = document.querySelectorAll('.mvs-preset');
+  const barFill = document.getElementById('mvs-gauge-fill');
+  const labelEl = document.getElementById('mvs-gauge-label');
+  const noteEl = document.getElementById('mvs-status-text');
+  const maxEl = document.getElementById('mvs-max-speed');
+  const presets = document.querySelectorAll('.mvs-preset');
 
-  if (!widthInput || !heightInput || !speedInput || !output || !gaugeFill || !statusText) return;
+  if (!matSelect || !wInput || !hInput || !sInput || !output) return;
 
-  function calculateMvs() {
-    const w = Math.max(0, parseFloat(widthInput.value) || 0);
-    const h = Math.max(0, parseFloat(heightInput.value) || 0);
-    const s = Math.max(0, parseFloat(speedInput.value) || 0);
-    const isTpu = materialSelect ? materialSelect.value === 'tpu' : false;
+  const limits = {
+    pla: { max: 12.0, warn: 9.5, label: 'PLA' },
+    petg: { max: 9.0, warn: 7.2, label: 'PETG' },
+    abs: { max: 8.0, warn: 6.4, label: 'ABS 235 °C (PTFE)' },
+    tpu: { max: 3.5, warn: 2.7, label: 'TPU 95A' }
+  };
 
-    const maxLimit = isTpu ? 4.0 : 12.0;
-    const warnThreshold = isTpu ? 3.0 : 9.0;
+  function calc() {
+    const cfg = limits[matSelect.value] || limits.pla;
+    const w = Math.max(0, parseFloat(wInput.value) || 0);
+    const h = Math.max(0, parseFloat(hInput.value) || 0);
+    const s = Math.max(0, parseFloat(sInput.value) || 0);
     const mvs = w * h * s;
 
     output.textContent = `${mvs.toFixed(2)} mm³/s`;
     output.className = 'mvs-value';
-    gaugeFill.className = 'mvs-gauge-fill';
+    barFill.className = 'mvs-bar-fill';
 
-    if (gaugeLabel) {
-      gaugeLabel.textContent = isTpu
-        ? 'Extrusor Sprite (Límite TPU: 4.0 mm³/s)'
-        : 'Extrusor Sprite Stock (Límite: 12.0 mm³/s)';
-    }
+    const pct = Math.min((mvs / cfg.max) * 100, 100);
+    barFill.style.width = `${pct}%`;
+    labelEl.textContent = `Límite perfil ${cfg.label}: ${cfg.max.toFixed(1)} mm³/s`;
 
-    const percentage = Math.min((mvs / maxLimit) * 100, 100);
-    gaugeFill.style.width = `${percentage}%`;
+    const area = w * h;
+    const maxSpeed = area > 0 ? Math.floor(cfg.max / area) : 0;
+    maxEl.textContent = '';
+    maxEl.append(
+      document.createTextNode('Velocidad máxima segura para este ancho y capa: '),
+      Object.assign(document.createElement('strong'), { textContent: `${maxSpeed} mm/s` })
+    );
 
-    if (maxSpeedEl) {
-      const area = w * h;
-      const safeMaxSpeed = area > 0 ? Math.floor(maxLimit / area) : 0;
-      maxSpeedEl.textContent = '';
-      maxSpeedEl.append(
-        document.createTextNode('Velocidad máxima segura para este ancho y capa: '),
-        Object.assign(document.createElement('strong'), { textContent: `${safeMaxSpeed} mm/s` })
-      );
-    }
-
-    if (mvs <= warnThreshold) {
-      statusText.textContent = isTpu
-        ? 'Rango seguro para TPU. Evita sobrecargar los engranajes del extrusor directo.'
-        : 'Rango seguro. El extrusor Sprite estándar trabajará holgadamente.';
-      statusText.style.color = 'var(--text-secondary)';
-    } else if (mvs <= maxLimit) {
-      output.classList.add('warning');
-      gaugeFill.classList.add('caution');
-      statusText.textContent = isTpu
-        ? 'Rango límite para TPU. Vigila posibles atascos o enredos en los engranajes.'
-        : 'Rango de transición. Cerca del límite del extrusor stock; asegura buena temperatura.';
-      statusText.style.color = 'var(--warning)';
+    if (mvs <= cfg.warn) {
+      noteEl.textContent = 'Rango seguro. El Sprite stock puede mantener este flujo sin problemas.';
+      noteEl.style.color = 'var(--text-secondary)';
+    } else if (mvs <= cfg.max) {
+      output.classList.add('warn');
+      barFill.classList.add('warn');
+      noteEl.textContent = 'Cerca del límite del perfil. Revisar que no aparezcan zonas mates o subextrusión.';
+      noteEl.style.color = 'var(--warn)';
     } else {
       output.classList.add('danger');
-      gaugeFill.classList.add('warning');
-      statusText.textContent = isTpu
-        ? 'Exceso de límite para TPU. El filamento flexible puede doblarse en el extrusor; reduce velocidad o altura de capa.'
-        : 'Exceso de límite. Requiere boquilla CHT de alto flujo o reducir velocidad para evitar saltos del extrusor.';
-      statusText.style.color = 'var(--danger)';
+      barFill.classList.add('danger');
+      noteEl.textContent = matSelect.value === 'tpu'
+        ? 'Supera el límite seguro de TPU: baja la velocidad para evitar atascos en los engranajes.'
+        : 'Supera el límite del perfil: baja velocidad/capa (o recuerda que OrcaSlicer lo recortará al MVS configurado).';
+      noteEl.style.color = 'var(--danger)';
     }
   }
 
-  presetBtns.forEach(btn => {
+  presets.forEach(btn => {
     btn.addEventListener('click', () => {
-      if (materialSelect) materialSelect.value = btn.dataset.material;
-      widthInput.value = btn.dataset.width;
-      heightInput.value = btn.dataset.height;
-      speedInput.value = btn.dataset.speed;
-      calculateMvs();
+      matSelect.value = btn.dataset.material;
+      wInput.value = btn.dataset.width;
+      hInput.value = btn.dataset.height;
+      sInput.value = btn.dataset.speed;
+      calc();
     });
   });
 
-  [widthInput, heightInput, speedInput, materialSelect].filter(Boolean).forEach(el => {
-    el.addEventListener('input', calculateMvs);
-    el.addEventListener('change', calculateMvs);
+  [matSelect, wInput, hInput, sInput].forEach(el => {
+    el.addEventListener('input', calc);
+    el.addEventListener('change', calc);
   });
 
-  calculateMvs();
+  calc();
 }
 
-/**
- * 6. BUSCADOR INTERACTIVO (con atajo "/")
- */
-function initSearch() {
-  const searchInput = document.getElementById('search-input');
-  const searchResults = document.getElementById('search-results');
+/* =========================================================
+   6. ASISTENTE DE IDENTIFICACIÓN DE FILAMENTOS
+   ========================================================= */
+function initFilamentWizard() {
+  const nameEl = document.getElementById('wizard-detected-name');
+  const descEl = document.getElementById('wizard-detected-desc');
+  const tempsEl = document.getElementById('wizard-detected-temps');
+  const resetBtn = document.getElementById('btn-reset-wizard');
+  if (!nameEl || !descEl || !resetBtn) return;
 
-  if (!searchInput || !searchResults) return;
+  const qEls = {
+    2: document.querySelector('.wiz-q[data-step="2"]'),
+    3: document.querySelector('.wiz-q[data-step="3"]'),
+    4: document.querySelector('.wiz-q[data-step="4"]')
+  };
 
-  const docsIndex = [
+  const keyMap = { 1: 'flex', 2: 'float', 3: 'burn', 4: 'solvent' };
+  let sel = { flex: null, float: null, burn: null, solvent: null };
+
+  const mats = [
     {
-      title: 'Precalentamiento Inteligente (Preheat)',
-      category: 'Operación',
-      keywords: ['preheat', 'precalentar', 'oozing', 'goteo', 'temperatura', 'boquilla', 'cama', 'pla', 'abs', 'petg', 'tpu'],
-      sectionId: 'dashboard',
-      snippet: 'Valores para evitar goteo calentando la boquilla a 140 - 150 °C antes de imprimir.'
+      name: 'PLA',
+      p: { flex: 'pla-flex', float: 'sink', burn: 'sweet', solvent: 'no-reaction' },
+      temps: 'Boquilla: 210–225 °C · Cama: 60 °C · MVS 12 mm³/s',
+      desc: 'Rígido, se quiebra con clic limpio al doblarse.'
     },
     {
-      title: 'Flujo de Trabajo Continuo',
-      category: 'Operación',
-      keywords: ['continuo', 'impresiones', 'tiempo', 'enfriamiento', 'pei', 'alcohol'],
-      sectionId: 'dashboard',
-      snippet: 'Cómo encadenar impresiones sin dejar enfriar la cama a 0 °C.'
+      name: 'TPU 95A',
+      p: { flex: 'tpu-flex', float: 'sink', burn: 'sweet', solvent: 'no-reaction' },
+      temps: 'Boquilla: 220 °C · Cama: 45–50 °C · MVS 3.5 mm³/s',
+      desc: 'Totalmente elástico y gomoso; no se rompe al doblar.'
     },
     {
-      title: 'Protocolo de Fin de Filamento',
-      category: 'Operación',
-      keywords: ['fin', 'sensor', 'pausa', 'corte', 'purgar', 'recargar', 'angulo', 'resume'],
-      sectionId: 'dashboard',
-      snippet: 'Pasos para cambiar de bobina en pausa sin arruinar la pieza.'
+      name: 'PETG',
+      p: { flex: 'petg-abs-flex', float: 'sink', burn: 'heavy-sweet', solvent: 'no-reaction' },
+      temps: 'Boquilla: 235–240 °C · Cama: 75–80 °C · MVS 9 mm³/s',
+      desc: 'Blanquea sin romperse, se hunde en agua salada, no reacciona a la acetona.'
     },
     {
-      title: 'Nivelación de Cama Paso a Paso',
-      category: 'Calibración',
-      keywords: ['cama', 'nivelar', 'nivelacion', 'cr-touch', 'z-offset', 'papel', 'auto-leveling'],
-      sectionId: 'cama',
-      snippet: 'Orden: calibración manual con papel, auto-leveling CR-Touch y Z-Offset.'
+      name: 'ABS',
+      p: { flex: 'petg-abs-flex', float: 'float', burn: 'chemical-soot', solvent: 'dissolve' },
+      temps: 'Boquilla: 235 °C (stock PTFE) · Cama: 95 °C · MVS 8 mm³/s · Brim 8 mm',
+      desc: 'Más ligero, flota en agua salada, humo negro y se disuelve en acetona.'
     },
     {
-      title: 'Activación de Malla en OrcaSlicer (M420 S1)',
-      category: 'G-Code',
-      keywords: ['m420', 's1', 'gcode', 'g-code', 'orcaslicer', 'g28', 'home'],
-      sectionId: 'cama',
-      snippet: 'Añadir M420 S1 después de G28 para cargar la malla de nivelación.'
-    },
-    {
-      title: 'Asistente de Ajuste de Tuercas',
-      category: 'Calibración',
-      keywords: ['tuercas', 'tornillos', 'giro', 'sentido horario', 'antihorario', 'papel', 'suelto', 'apretado'],
-      sectionId: 'cama',
-      snippet: 'Diagrama interactivo para saber hacia dónde girar cada esquina.'
-    },
-    {
-      title: 'Límites Físicos de Garganta (PTFE) y Cama',
-      category: 'Hardware',
-      keywords: ['ptfe', 'teflon', 'temperatura', 'boquilla', '250', '260', '100', 'bimetal', 'all-metal'],
-      sectionId: 'temperaturas',
-      snippet: 'PTFE stock máximo recomendado 250 °C; cama caliente limitada a 100 °C.'
-    },
-    {
-      title: 'Perfil Seguro para ABS (Stock)',
-      category: 'Térmico',
-      keywords: ['abs', 'boquilla', 'cama', 'ventilador', 'capa', 'delaminacion', '245', '95'],
-      sectionId: 'temperaturas',
-      snippet: '245 °C boquilla, 95 °C cama y 0 - 10% ventilador para proteger el PTFE.'
-    },
-    {
-      title: 'Torre de Temperatura PLA (230 °C)',
-      category: 'Térmico',
-      keywords: ['torre', 'temperatura', 'pla', '230', 'subextrusion', 'termistor'],
-      sectionId: 'temperaturas',
-      snippet: 'Por qué una torre de temperatura puede verse mejor a 230 °C.'
-    },
-    {
-      title: 'Identificador de Filamentos sin Etiqueta',
-      category: 'Materiales',
-      keywords: ['identificar', 'filamento', 'descarte', 'quemado', 'flotacion', 'flexion', 'acetona', 'sal'],
-      sectionId: 'filamento',
-      snippet: 'Asistente de descarte para distinguir PLA, PETG, ABS, TPU y Nylon.'
-    },
-    {
-      title: 'Error de Hilos Sueltos y Rulos',
-      category: 'Materiales',
-      keywords: ['hilos', 'rulos', 'enredo', 'espagueti', 'primera capa', 'diametro', '1.75'],
-      sectionId: 'filamento',
-      snippet: 'Causas cuando el plástico sale enrollado y no se adhiere a la cama.'
-    },
-    {
-      title: 'Plan de Acción contra el Stringing',
-      category: 'Calidad',
-      keywords: ['hilos', 'stringing', 'hilado', 'retraccion', 'travel', 'zhop', 'z-hop', 'combing'],
-      sectionId: 'calidad',
-      snippet: 'Retracción 0.8 - 1.2 mm, 35 - 45 mm/s, travel 150 - 200 mm/s y Z-Hop desactivado.'
-    },
-    {
-      title: 'Humedad del Filamento (La Paz, Bolivia)',
-      category: 'Calidad',
-      keywords: ['humedad', 'secado', 'clima', 'bolivia', 'burbujas', 'chasquidos'],
-      sectionId: 'calidad',
-      snippet: 'Clima seco local frente a humedad de fábrica y parámetros de secado.'
-    },
-    {
-      title: 'Calculadora de Flujo Volumétrico (MVS)',
-      category: 'MVS',
-      keywords: ['flujo', 'mvs', 'volumetrico', 'velocidad', 'ancho', 'capa', 'calculo', 'tpu', 'cht'],
-      sectionId: 'optimizacion',
-      snippet: 'Calcula los mm³/s reales frente al límite de 12 mm³/s (o 4 mm³/s en TPU).'
-    },
-    {
-      title: 'Filosofía de Calibración Reactiva',
-      category: 'MVS',
-      keywords: ['filosofia', 'calibrar', 'imprimir', 'reactiva', 'pressure advance'],
-      sectionId: 'optimizacion',
-      snippet: 'Cuándo calibrar estética, precisión o Pressure Advance sin desperdiciar material.'
-    },
-    {
-      title: 'Orientación de Piezas y Lay on Face',
-      category: 'Laminación',
-      keywords: ['orientacion', 'horizontal', 'vertical', 'resistencia', 'lay on face', 'tecla f'],
-      sectionId: 'laminacion',
-      snippet: 'Ventajas de imprimir echado y uso de la tecla F en OrcaSlicer.'
-    },
-    {
-      title: 'Soportes en Piezas Huecas y Bloqueadores',
-      category: 'Laminación',
-      keywords: ['soportes', 'huecas', 'only on build plate', 'support blocker', 'bloqueador', 'voladizos'],
-      sectionId: 'laminacion',
-      snippet: 'Evitar soportes internos en huecos funcionales con bloqueadores.'
-    },
-    {
-      title: 'Dimensiones, Escala e Impresión en Lote',
-      category: 'Laminación',
-      keywords: ['escala', 'dimensiones', 'medidas', 'mm', 'cm', 'lote', 'arrange', 'organizar'],
-      sectionId: 'laminacion',
-      snippet: 'Conversión mm a cm y organización de varias piezas en la cama.'
+      name: 'Nylon (PA)',
+      p: { flex: 'petg-abs-flex', float: 'sink', burn: 'hair-wax', solvent: 'no-reaction' },
+      temps: 'Requiere garganta All-Metal (>250 °C) · Cama: 80–90 °C',
+      desc: 'Tenaz, olor a pelo quemado y gotea como cera.'
     }
   ];
 
-  function performSearch(query) {
-    searchResults.replaceChildren();
-
-    const cleanQuery = query.toLowerCase().trim();
-    if (!cleanQuery) {
-      searchResults.classList.remove('active');
-      return;
+  function clearAfter(step) {
+    for (let i = step + 1; i <= 4; i++) {
+      sel[keyMap[i]] = null;
+      if (qEls[i]) {
+        qEls[i].hidden = true;
+        qEls[i].querySelectorAll('.wiz-btn').forEach(b => b.classList.remove('selected'));
+      }
     }
-
-    const matches = docsIndex.filter(doc =>
-      doc.title.toLowerCase().includes(cleanQuery) ||
-      doc.snippet.toLowerCase().includes(cleanQuery) ||
-      doc.keywords.some(kw => kw.includes(cleanQuery))
-    );
-
-    if (matches.length === 0) {
-      const noResult = document.createElement('div');
-      noResult.className = 'search-empty';
-      noResult.textContent = 'No se encontraron resultados.';
-      searchResults.appendChild(noResult);
-      searchResults.classList.add('active');
-      return;
-    }
-
-    matches.slice(0, 6).forEach(match => {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'search-result-item';
-      item.setAttribute('role', 'option');
-
-      const titleWrapper = document.createElement('div');
-      titleWrapper.className = 'search-result-title';
-
-      const titleSpan = document.createElement('span');
-      titleSpan.textContent = match.title;
-
-      const categorySpan = document.createElement('span');
-      categorySpan.className = 'search-result-category';
-      categorySpan.textContent = match.category;
-
-      titleWrapper.appendChild(titleSpan);
-      titleWrapper.appendChild(categorySpan);
-
-      const snippetDiv = document.createElement('div');
-      snippetDiv.className = 'search-result-snippet';
-      snippetDiv.textContent = match.snippet;
-
-      item.appendChild(titleWrapper);
-      item.appendChild(snippetDiv);
-
-      item.addEventListener('click', () => {
-        searchResults.classList.remove('active');
-        searchInput.value = '';
-        window.location.hash = match.sectionId;
-
-        setTimeout(() => {
-          const targetSection = document.getElementById(match.sectionId);
-          if (!targetSection) return;
-          const panels = targetSection.querySelectorAll('.panel, .workbench');
-          panels.forEach(panel => {
-            panel.classList.add('flash-highlight');
-            setTimeout(() => panel.classList.remove('flash-highlight'), 1400);
-          });
-        }, 120);
-      });
-
-      searchResults.appendChild(item);
-    });
-
-    searchResults.classList.add('active');
   }
 
-  searchInput.addEventListener('input', (e) => performSearch(e.target.value));
+  function update() {
+    qEls[2].hidden = sel.flex !== 'petg-abs-flex';
+    qEls[3].hidden = qEls[2].hidden || sel.float === null;
+    qEls[4].hidden = qEls[3].hidden || !(sel.float === 'float' && sel.burn === 'chemical-soot');
 
-  searchInput.addEventListener('click', () => {
-    if (searchInput.value.trim()) {
-      searchResults.classList.add('active');
+    const active = Object.values(sel).filter(Boolean).length;
+    if (active === 0) {
+      nameEl.textContent = 'Pendiente';
+      nameEl.style.color = 'var(--text-muted)';
+      descEl.textContent = 'Empieza respondiendo la prueba de flexión.';
+      tempsEl.textContent = '';
+      return;
     }
+
+    const candidates = mats.filter(m =>
+      Object.entries(sel).every(([k, v]) => !v || m.p[k] === v)
+    );
+
+    if (candidates.length === 1) {
+      nameEl.textContent = candidates[0].name;
+      nameEl.style.color = 'var(--accent)';
+      descEl.textContent = candidates[0].desc;
+      tempsEl.textContent = candidates[0].temps;
+    } else if (candidates.length > 1) {
+      nameEl.textContent = `Posibles: ${candidates.map(c => c.name).join(', ')}`;
+      nameEl.style.color = 'var(--accent)';
+      descEl.textContent = 'Haz la siguiente prueba que se desbloqueó arriba para confirmar.';
+      tempsEl.textContent = '';
+    } else {
+      nameEl.textContent = 'Sin coincidencia estándar';
+      nameEl.style.color = 'var(--warn)';
+      descEl.textContent = 'Podría ser un copolímero o filamento especial.';
+      tempsEl.textContent = '';
+    }
+  }
+
+  document.querySelectorAll('.wiz-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const q = btn.closest('.wiz-q');
+      const step = parseInt(q.dataset.step, 10);
+      const key = keyMap[step];
+
+      if (btn.classList.contains('selected')) {
+        btn.classList.remove('selected');
+        sel[key] = null;
+        clearAfter(step);
+      } else {
+        q.querySelectorAll('.wiz-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        sel[key] = btn.dataset.value;
+        clearAfter(step);
+      }
+      update();
+    });
   });
 
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.search-container')) {
-      searchResults.classList.remove('active');
-    }
+  resetBtn.addEventListener('click', () => {
+    sel = { flex: null, float: null, burn: null, solvent: null };
+    document.querySelectorAll('.wiz-btn').forEach(b => b.classList.remove('selected'));
+    clearAfter(1);
+    update();
   });
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
-      e.preventDefault();
-      searchInput.focus();
-    } else if (e.key === 'Escape' && searchResults.classList.contains('active')) {
-      searchResults.classList.remove('active');
-      searchInput.blur();
+  update();
+}
+
+/* =========================================================
+   7. BUSCADOR (ESCRITORIO "/" + OVERLAY MÓVIL)
+   ========================================================= */
+function initSearch() {
+  const index = [
+    {
+      title: 'Check rápido antes de imprimir',
+      cat: 'Hoy',
+      section: 'hoy',
+      kw: ['rutina', 'checklist', 'imprimir', 'pei', 'purga', 'boquilla'],
+      snippet: 'Los 4 pasos esenciales antes de mandar un archivo.'
+    },
+    {
+      title: 'Precalentado: pantalla vs OrcaSlicer',
+      cat: 'Hoy',
+      section: 'hoy',
+      kw: ['preheat', 'precalentar', 'temp', '150', 'oozing', 'goteo', 'pla', 'petg', 'abs', 'tpu'],
+      snippet: 'Por qué el Start G-code mantiene la boquilla a 150 °C mientras calienta la cama.'
+    },
+    {
+      title: 'Se acabó el filamento (sensor)',
+      cat: 'Hoy',
+      section: 'hoy',
+      kw: ['fin', 'filamento', 'sensor', 'pausa', 'resume', '45', 'cambio'],
+      snippet: 'Cómo cambiar el rollo en pausa sin que se despegue la pieza.'
+    },
+    {
+      title: 'Botones exactos y Paso 4 (Centro / Z-Offset)',
+      cat: 'Nivelar',
+      section: 'nivelar',
+      step: 4,
+      kw: ['botones', 'pantalla', 'menu', 'settings', 'leveling', 'aux', 'centro', 'z-offset', 'z axis', 'eje z', '1'],
+      snippet: 'En el punto 1 (Centro) usa solo Z-Offset; no gires tuercas.'
+    },
+    {
+      title: 'Paso 5: Esquinas 2–5 (solo tuercas)',
+      cat: 'Nivelar',
+      section: 'nivelar',
+      step: 5,
+      kw: ['asistente', 'horario', 'antihorario', 'tuerca', 'tuercas', 'esquinas', '2', '3', '4', '5', 'papel', 'raspa'],
+      snippet: 'Diagrama interactivo vista superior para girar cada esquina sin tocar Z-Offset.'
+    },
+    {
+      title: 'Qué tanto debe raspar el papel',
+      cat: 'Nivelar',
+      section: 'nivelar',
+      faq: 'faq-paper',
+      kw: ['papel', 'raspar', 'roce', 'a4', 'hoja', 'grosor'],
+      snippet: 'Resistencia suave al jalar, sin trabar ni romper la hoja.'
+    },
+    {
+      title: '¿La boquilla caliente puede perforar la cama?',
+      cat: 'Nivelar',
+      section: 'nivelar',
+      faq: 'faq-burn',
+      kw: ['quemar', 'agujero', 'perforar', 'perfora', 'papel', 'cama', 'fria', 'caliente', 'temperatura', 'dilatacion'],
+      snippet: 'Sí si queda quieta a 200 °C. Límpiala, ponla en 0 °C y calienta solo la cama.'
+    },
+    {
+      title: 'Nivelar con cama a 95 °C para ABS',
+      cat: 'Nivelar',
+      section: 'nivelar',
+      step: 3,
+      faq: 'faq-abs95',
+      kw: ['abs', '95', 'calibrar', 'nivelar', 'cama', 'caliente'],
+      snippet: 'Sí para la cama (dilatación), boquilla fría (0 °C).'
+    },
+    {
+      title: 'Paso 6: AUTO. LVL y guardado automático',
+      cat: 'Nivelar',
+      section: 'nivelar',
+      step: 6,
+      faq: 'faq-save',
+      kw: ['auto', 'start', 'guardar', 'guardado', 'malla', 'cr-touch'],
+      snippet: 'El firmware guarda solo la malla y el perfil ya incluye M420 S1.'
+    },
+    {
+      title: 'Burbujas, olas y textura áspera en 1ra capa',
+      cat: 'Fallos',
+      section: 'fallos',
+      kw: ['burbujas', 'ondas', 'olas', 'aspera', 'rugosa', 'primera capa', 'z-offset', 'cerca'],
+      snippet: 'Causa principal: boquilla demasiado cerca. Sube Z-Offset (+).'
+    },
+    {
+      title: 'Pieza se despega / lavar PEI con jabón',
+      cat: 'Fallos',
+      section: 'fallos',
+      kw: ['despega', 'no pega', 'warping', 'esquinas', 'pei', 'jabon', 'lavaplatos', 'alcohol', 'ipa', 'grasa'],
+      snippet: 'El alcohol esparce la grasa; lava con agua tibia y lavaplatos neutro.'
+    },
+    {
+      title: 'Hilos finos (Stringing) y Sprite',
+      cat: 'Fallos',
+      section: 'fallos',
+      kw: ['hilos', 'stringing', 'retraccion', 'zhop', 'travel', 'humedad', 'la paz', 'secado'],
+      snippet: 'Retracción 0.8–1.2 mm @ 35–45 mm/s, sin Z-Hop, humedad de fábrica.'
+    },
+    {
+      title: 'Límite PTFE stock y torre PLA 225–230 °C',
+      cat: 'Fallos',
+      section: 'fallos',
+      kw: ['ptfe', 'teflon', '260', '245', '235', 'all-metal', 'bimetal', 'torre', 'pla', '230'],
+      snippet: 'La S1 Plus stock lleva garganta PTFE; ABS seguro en 235 °C.'
+    },
+    {
+      title: 'Start G-code y M420 S1',
+      cat: 'Perfiles',
+      section: 'perfiles',
+      kw: ['gcode', 'g-code', 'm420', 'g28', 'malla', 'cr-touch', 'purga'],
+      snippet: 'Start G-code del perfil con M420 S1.'
+    },
+    {
+      title: 'Perfiles de filamento y proceso',
+      cat: 'Perfiles',
+      section: 'perfiles',
+      kw: ['perfil', 'perfiles', 'orcaslicer', 'gyroid', 'brim', 'soportes', 'arbol', 'tecla f'],
+      snippet: 'PLA 210/225, PETG 235, ABS 235, TPU 95A y procesos 0.16 / 0.20 mm.'
+    },
+    {
+      title: 'Calculadora de flujo volumétrico (MVS)',
+      cat: 'Útiles',
+      section: 'herramientas',
+      kw: ['mvs', 'flujo', 'volumetrico', 'velocidad', 'calculadora', 'tpu'],
+      snippet: 'Calcula mm³/s contra los límites de los perfiles del repositorio.'
+    },
+    {
+      title: 'Identificar filamento sin etiqueta',
+      cat: 'Útiles',
+      section: 'herramientas',
+      kw: ['identificar', 'rollo', 'etiqueta', 'quemado', 'acetona', 'flotacion', 'nylon'],
+      snippet: 'Asistente por flexión, agua salada, llama y acetona.'
     }
-  });
+  ];
+
+  function renderResults(container, query, onPick) {
+    container.replaceChildren();
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      container.classList.remove('active');
+      return;
+    }
+
+    const matches = index.filter(item =>
+      item.title.toLowerCase().includes(q) ||
+      item.snippet.toLowerCase().includes(q) ||
+      item.kw.some(k => k.includes(q))
+    );
+
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'search-empty';
+      empty.textContent = 'Sin resultados para esa búsqueda.';
+      container.appendChild(empty);
+      container.classList.add('active');
+      return;
+    }
+
+    matches.slice(0, 7).forEach(m => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'search-result-item';
+      btn.setAttribute('role', 'option');
+
+      const head = document.createElement('div');
+      head.className = 'search-result-head';
+
+      const title = document.createElement('span');
+      title.className = 'search-result-title';
+      title.textContent = m.title;
+
+      const cat = document.createElement('span');
+      cat.className = 'search-result-cat';
+      cat.textContent = m.cat;
+
+      head.append(title, cat);
+
+      const snip = document.createElement('div');
+      snip.className = 'search-result-snippet';
+      snip.textContent = m.snippet;
+
+      btn.append(head, snip);
+      btn.addEventListener('click', () => {
+        onPick();
+        window.navigateToSection(m.section);
+        setTimeout(() => {
+          if (m.section === 'nivelar' && typeof window.goToLevelStep === 'function') {
+            if (m.step || m.faq) {
+              window.goToLevelStep(m.step || 1, m.faq);
+              return;
+            }
+          }
+          const sec = document.getElementById(m.section);
+          if (!sec) return;
+          sec.querySelectorAll('.block').forEach((b, i) => {
+            if (i < 2) {
+              b.classList.add('flash-highlight');
+              setTimeout(() => b.classList.remove('flash-highlight'), 1100);
+            }
+          });
+        }, 80);
+      });
+
+      container.appendChild(btn);
+    });
+
+    container.classList.add('active');
+  }
+
+  // Desktop search
+  const dInput = document.getElementById('search-input');
+  const dResults = document.getElementById('search-results');
+  if (dInput && dResults) {
+    dInput.addEventListener('input', () => {
+      renderResults(dResults, dInput.value, () => {
+        dResults.classList.remove('active');
+        dInput.value = '';
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-wrap')) {
+        dResults.classList.remove('active');
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+        e.preventDefault();
+        dInput.focus();
+      } else if (e.key === 'Escape') {
+        dResults.classList.remove('active');
+        closeMobileSearch();
+      }
+    });
+  }
+
+  // Mobile search overlay
+  const openBtn = document.getElementById('btn-open-search');
+  const closeBtn = document.getElementById('btn-close-search');
+  const overlay = document.getElementById('mobile-search-overlay');
+  const mInput = document.getElementById('mobile-search-input');
+  const mResults = document.getElementById('mobile-search-results');
+
+  function openMobileSearch() {
+    if (!overlay) return;
+    overlay.classList.add('open');
+    overlay.setAttribute('aria-hidden', 'false');
+    if (mInput) {
+      mInput.focus();
+    }
+  }
+
+  function closeMobileSearch() {
+    if (!overlay) return;
+    overlay.classList.remove('open');
+    overlay.setAttribute('aria-hidden', 'true');
+  }
+
+  if (openBtn) openBtn.addEventListener('click', openMobileSearch);
+  if (closeBtn) closeBtn.addEventListener('click', closeMobileSearch);
+  if (overlay) {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeMobileSearch();
+    });
+  }
+  if (mInput && mResults) {
+    mInput.addEventListener('input', () => {
+      renderResults(mResults, mInput.value, () => {
+        mInput.value = '';
+        mResults.replaceChildren();
+        closeMobileSearch();
+      });
+    });
+  }
 }

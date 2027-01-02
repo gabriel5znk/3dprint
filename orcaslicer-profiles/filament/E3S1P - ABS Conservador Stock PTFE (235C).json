@@ -1,0 +1,80 @@
+{
+    "from": "User",
+    "inherits": "CR-ABS @Ender-3 S1 Plus-all",
+    "is_custom_defined": "0",
+    "name": "E3S1P - ABS Conservador Stock PTFE (235C)",
+    "filament_settings_id": [
+        "E3S1P - ABS Conservador Stock PTFE (235C)"
+    ],
+    "type": "filament",
+    "version": "2.3.2.92",
+    "nozzle_temperature": [
+        "235"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "235"
+    ],
+    "nozzle_temperature_range_low": [
+        "225"
+    ],
+    "nozzle_temperature_range_high": [
+        "240"
+    ],
+    "cool_plate_temp": [
+        "95"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "95"
+    ],
+    "eng_plate_temp": [
+        "95"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "95"
+    ],
+    "hot_plate_temp": [
+        "95"
+    ],
+    "hot_plate_temp_initial_layer": [
+        "95"
+    ],
+    "textured_plate_temp": [
+        "95"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "95"
+    ],
+    "close_fan_the_first_x_layers": [
+        "4"
+    ],
+    "full_fan_speed_layer": [
+        "6"
+    ],
+    "fan_min_speed": [
+        "0"
+    ],
+    "fan_max_speed": [
+        "10"
+    ],
+    "overhang_fan_speed": [
+        "20"
+    ],
+    "filament_max_volumetric_speed": [
+        "8"
+    ],
+    "filament_retraction_length": [
+        "0.8"
+    ],
+    "filament_retraction_speed": [
+        "40"
+    ],
+    "filament_deretraction_speed": [
+        "40"
+    ],
+    "filament_z_hop": [
+        "0"
+    ],
+    "filament_wipe": [
+        "1"
+    ]
+}
